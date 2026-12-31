@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>json2table.com</title>
+<meta name="description" content="JSON viewer web-based tool to view JSON content in table and treeview format. The tool visually converts JSON to table and tree for easy navigation, analyze and validate JSON.">
+<link rel="icon" href="data:,">
+<style>
+:root{--ff-ide:Maple Mono NF CN,Monoid Nerd Font,Monaco,Consolas,Yuppy SC,Microsoft YaHei,monospace,ui-monospace;--icon:#1f4fe0}
+*{box-sizing:border-box;font-family:var(--ff-ide);font-feature-settings:"calt","clig","dlig","hlig","liga","rlig","cv01","cv03","cv34","cv35","cv36","cv66","ss03","ss05","ss07","ss08","ss11"}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;font-size:14px;line-height:1.42857;color:#333}
+button{font:inherit;cursor:pointer}
+
+/* 顶栏 */
+nav{display:flex;align-items:center;height:51px;flex:none;background:#f8f8f8;border-bottom:1px solid #e7e7e7}
+nav .tab{border:0;background:none;padding:15px;color:#777;line-height:20px}
+nav .tab:hover{color:#333}
+nav .tab.active{background:#e7e7e7;color:#555}
+.btn{margin-left:8px;padding:6px 12px;border:1px solid #ccc;border-radius:4px;background:#fff;color:#333;line-height:20px}
+.btn:hover{background:#e6e6e6;border-color:#adadad}
+#run{margin-left:15px}
+nav button:focus:not(:focus-visible){outline:none}
+
+/* 三栏 + 可拖拽分隔条 */
+main{display:flex;flex:1;min-height:0}
+.pane{flex:1 1 0;min-width:0;overflow:auto;background:#e8e8e8}
+.gutter{flex:none;width:7px;background:grey;cursor:col-resize}
+.hidden{display:none}
+#json_vl{display:block;width:100%;height:100%;margin:0;padding:4px;border:1px solid #333;resize:none;font-size:small}
+#table_pnl{padding-left:2px}
+
+/* 表格 */
+table{border-collapse:collapse;font-size:100%}
+table,td{border:1px solid gray}
+td{padding:1px}
+.td_head,.td_row_even,.td_row_odd{font-size:small;padding:2px}
+.td_head{float:left;font-weight:700}
+.td_row_even{background:#f6f4f0}
+.td_row_odd{background:#fff}
+
+/* 树: 复选框控制展开, 图标统一为蓝色等宽字形 */
+ol{margin:0 0 10px}
+li{position:relative;margin:0 0 0 -15px;padding:0;list-style:none}
+li label{display:block;padding-left:15px;margin-bottom:2px;font-weight:700;color:#222;cursor:pointer}
+li input{position:absolute;left:0;top:0;margin:4px 0 0;width:1em;height:1em;opacity:0;z-index:2;cursor:pointer}
+li input+ol{margin:-20px 0 0 -44px;padding:1.563em 0 0 80px;height:1em}
+li input:checked+ol{height:auto}
+li input+ol>li{display:none;margin-left:-14px;padding-left:1px}
+li input:checked+ol>li{display:block;margin:0 0 .125em -14px}
+li input:checked+ol>li:last-child{margin-bottom:.063em}
+li input+ol::before{content:"+";position:absolute;left:-4px;top:0;width:16px;line-height:20px;text-align:center;color:var(--icon);pointer-events:none}
+li input:checked+ol::before{content:"\2212"}
+li.leaf{margin-left:-1px}
+li input:checked+ol>li.leaf{margin-left:-1px}
+li.leaf>div{padding-left:1px;font-size:small;color:#000}
+/* 图标固定在左列, 文字过长时只在右列内折行, 图标不会单独占一行 */
+li label,li.leaf>div{display:grid;grid-template-columns:18px minmax(0,1fr);column-gap:5px;align-items:baseline;overflow-wrap:anywhere}
+label::before,li.leaf>div::before{text-align:center;color:var(--icon);font-size:14px;font-weight:400;line-height:1}
+label.obj::before{content:"{}"}
+label.arr::before{content:"[]"}
+li.leaf>div::before{content:"\2022"}
+.key{color:#222;font-weight:600}
+.sep{color:#c4c4c4;margin:0 2px 0 1px}
+.val{color:#5f6672}
+
+/* 错误弹窗 */
+dialog{padding:0;border:1px solid rgba(0,0,0,.2);border-radius:6px;width:min(600px,90vw);box-shadow:0 5px 15px rgba(0,0,0,.5)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h4{margin:0;padding:15px;border-bottom:1px solid #e5e5e5;font-size:18px;font-weight:500}
+dialog p{margin:0;padding:15px}
+dialog form{margin:0}
+dialog footer{padding:15px;border-top:1px solid #e5e5e5;text-align:right}
+#url_input{width:100%;margin-top:6px;padding:6px 12px;border:1px solid #ccc;border-radius:4px}
+#json_vl.dragover{outline:2px dashed var(--icon);outline-offset:-6px}
+</style>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+	var $ = function (id) { return document.getElementById(id); };
+	var panes = [$("json_pnl"), $("table_pnl"), $("tree_pnl")];
+	var gutters = [null, $("g1"), $("g2")];
+
+	function isArray(v) { return Array.isArray(v); }
+	function isObj(v) { return typeof v == "object" && !isArray(v); }
+	function enc(v) { return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+	function inner(t) { return typeof t == "string" ? "" : t.innerHTML; }
+	function sub(t) { return '<table style="width:100%">' + inner(t) + "</table>"; }
+
+	// ---- 表格 ----
+	function buildTable(a) {
+		if (isArray(a)) return buildArray(a);
+		var t = document.createElement("table"), r, c;
+		for (var k in a) {
+			r = t.insertRow(-1); c = r.insertCell(-1);
+			if (typeof a[k] == "object") {
+				c.colSpan = 2;
+				c.innerHTML = '<div class="td_head">' + enc(k) + "</div>" + sub(isArray(a[k]) ? buildArray(a[k]) : buildTable(a[k]));
+			} else {
+				c.innerHTML = '<div class="td_head">' + enc(k) + "</div>";
+				r.insertCell(-1).innerHTML = '<div class="td_row_even">' + enc(a[k]) + "</div>";
+			}
+		}
+		return t;
+	}
+
+	function buildArray(a) {
+		if (!a.length) return "<div></div>";
+		var t = document.createElement("table"), head = t.insertRow(-1), cols = {}, h = -1, hasHead = false, hasEmpty = false, i, k, c, r, cls, n;
+		for (i = 0; i < a.length; i++) {
+			if (isArray(a[i])) {
+				c = head.insertCell(h); c.colSpan = 2;
+				c.innerHTML = '<div class="td_head"></div>' + sub(buildArray(a[i]));
+				hasHead = true;
+			} else if (typeof a[i] != "object") {
+				if (!hasEmpty) { hasEmpty = true; cols.empty = ++h; head.insertCell(h).innerHTML = '<div class="td_head">&nbsp;</div>'; }
+			} else {
+				for (k in a[i]) if (!(("-" + k) in cols)) {
+					hasHead = true; cols["-" + k] = ++h;
+					head.insertCell(h).innerHTML = '<div class="td_head">' + enc(k) + "</div>";
+				}
+			}
+		}
+		if (!hasHead) t.deleteRow(0);
+		n = h + 1;
+		for (i = 0; i < a.length; i++) {
+			r = t.insertRow(-1); cls = i % 2 ? "td_row_odd" : "td_row_even";
+			for (k = 0; k < n; k++) {
+				c = r.insertCell(k); c.className = cls;
+				c.innerHTML = '<div class="' + cls + '">' + (k == cols.empty && typeof a[i] != "object" ? enc(a[i]) : k == cols.empty && isArray(a[i]) ? sub(buildArray(a[i])) : isObj(a[i]) ? "&nbsp;" : " ") + "</div>";
+			}
+			if (!isObj(a[i])) continue;
+			for (k in a[i]) {
+				var v = a[i][k];
+				r.cells[cols["-" + k]].innerHTML = typeof v != "object" ? '<div class="' + cls + '">' + enc(v) + "</div>" : sub(isArray(v) ? buildArray(v) : buildTable(v));
+			}
+		}
+		return t;
+	}
+
+	// ---- 树 ----
+	var uid = 0;
+	function addNode(name, parent, arr) {
+		var li = document.createElement("li"), id = "n" + uid++;
+		li.innerHTML = "<label for='" + id + "' class='" + (arr ? "arr" : "obj") + "'>" + name + "</label><input type='checkbox' checked id='" + id + "'><ol></ol>";
+		parent.appendChild(li);
+		return li.lastChild;
+	}
+	function buildTree(a, ol) {
+		for (var k in a) {
+			if (typeof a[k] == "object") { buildTree(a[k], addNode(enc(k), ol, isArray(a[k]))); continue; }
+			var li = document.createElement("li");
+			li.className = "leaf";
+			li.innerHTML = "<div><span>" + (isArray(a) ? "" : "<span class='key'>" + enc(k) + "</span><span class='sep'>:</span><wbr>") + "<span class='val'>" + enc(a[k]) + "</span></span></div>";
+			ol.appendChild(li);
+		}
+	}
+
+	function showError(title, msg) {
+		$("error_title").textContent = title;
+		$("error_msg").textContent = msg;
+		$("errorModal").showModal();
+	}
+
+	// ---- 运行 ----
+	$("run").onclick = function () {
+		var data;
+		try {
+			data = JSON.parse($("json_vl").value);
+			$("json_vl").value = JSON.stringify(data, null, 2);
+		} catch (e) {
+			data = {};
+			showError("Invalid JSON!", e.message);
+		}
+		var t = buildTable(data);
+		$("inner_tbl").innerHTML = typeof t == "string" ? t : t.outerHTML;
+		var root = document.createElement("ol");
+		buildTree(data, addNode("&nbsp;", root, false));
+		$("inner_tree").replaceChildren(root);
+	};
+
+	// ---- 加载: 文本填入左栏后直接运行 ----
+	function load(text) { $("json_vl").value = text; $("run").click(); }
+
+	// 本地文件: 按钮选择或拖入文本框, 浏览器内读取, 不上传
+	function loadFile(f) {
+		if (f) f.text().then(load, function (e) { showError("Cannot read file", f.name + ": " + e.message); });
+	}
+	$("open_file").onclick = function () { $("file_input").click(); };
+	$("file_input").onchange = function () { loadFile(this.files[0]); this.value = ""; };
+	var ta = $("json_vl");
+	ta.ondragover = function (e) { e.preventDefault(); ta.classList.add("dragover"); };
+	ta.ondragleave = function () { ta.classList.remove("dragover"); };
+	ta.ondrop = function (e) {
+		ta.classList.remove("dragover");
+		if (!e.dataTransfer.files.length) return;
+		e.preventDefault();
+		loadFile(e.dataTransfer.files[0]);
+	};
+
+	// URL: 浏览器直接 fetch, 目标服务器须允许跨域(CORS), 否则只能换支持 CORS 的地址或自建代理
+	$("open_url").onclick = function () { $("urlModal").showModal(); $("url_input").select(); };
+	$("url_input").onkeydown = function (e) { if (e.key == "Enter") { e.preventDefault(); $("url_ok").click(); } };
+	$("url_ok").onclick = function () {
+		var url = $("url_input").value.trim();
+		if (!url) return;
+		if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+		ta.value = "Loading...";
+		fetch(url)
+			.then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+			.then(load, function (e) {
+				ta.value = "";
+				showError("Cannot load URL", url + "\n" + e.message + " (the server may not allow cross-origin requests)");
+			});
+	};
+
+	// ---- 栏位开关: 至少保留一栏; 分隔条只出现在相邻可见栏之间 ----
+	function layout() {
+		var first = true;
+		panes.forEach(function (p, i) {
+			var show = !p.classList.contains("hidden");
+			if (gutters[i]) gutters[i].classList.toggle("hidden", !show || first);
+			if (show) first = false;
+		});
+	}
+	document.querySelectorAll(".tab").forEach(function (tab, i) {
+		tab.onclick = function () {
+			var p = panes[i];
+			if (!p.classList.contains("hidden") && panes.filter(function (x) { return !x.classList.contains("hidden"); }).length == 1) return;
+			p.classList.toggle("hidden");
+			tab.classList.toggle("active");
+			layout();
+		};
+	});
+
+	// ---- 拖拽: 各栏 flex-grow 取像素宽度, 拖动时在左右相邻可见栏之间转移 ----
+	gutters.forEach(function (g) {
+		if (!g) return;
+		g.onpointerdown = function (e) {
+			var vis = function (el, dir) { do el = el[dir]; while (el && (el.classList.contains("hidden") || el.classList.contains("gutter"))); return el; };
+			var l = vis(g, "previousElementSibling"), r = vis(g, "nextElementSibling");
+			if (!l || !r) return;
+			// 先读完全部宽度再写, 边读边写会触发重排导致后面读到的宽度错误
+			panes.map(function (p) { return p.getBoundingClientRect().width; }).forEach(function (w, i) { panes[i].style.flexGrow = w; });
+			var x0 = e.clientX, lw = l.getBoundingClientRect().width, rw = r.getBoundingClientRect().width;
+			g.setPointerCapture(e.pointerId);
+			g.onpointermove = function (e) {
+				var d = Math.max(-lw, Math.min(rw, e.clientX - x0));
+				l.style.flexGrow = lw + d; r.style.flexGrow = rw - d;
+			};
+			g.onpointerup = function () { g.onpointermove = null; };
+			e.preventDefault();
+		};
+	});
+});
+</script>
+</head>
+<body>
+<nav>
+	<button class="tab active">JSON</button>
+	<button class="tab active">Table</button>
+	<button class="tab active">Tree</button>
+	<button class="btn" id="run" title="Run" aria-label="Run">&#9654;&#xFE0E;</button>
+	<button class="btn" id="open_url" title="Load JSON from URL">URL</button>
+	<button class="btn" id="open_file" title="Load JSON from local file (or drop a file on the editor)">File</button>
+	<input type="file" id="file_input" accept=".json,application/json,text/plain" hidden>
+</nav>
+<main>
+	<div class="pane" id="json_pnl"><textarea id="json_vl" spellcheck="false" placeholder="Copy JSON here and press the run button [ > ]"></textarea></div>
+	<div class="gutter" id="g1"></div>
+	<div class="pane" id="table_pnl"><div id="inner_tbl"></div></div>
+	<div class="gutter" id="g2"></div>
+	<div class="pane" id="tree_pnl"><div id="inner_tree"></div></div>
+</main>
+<dialog id="errorModal">
+	<h4 id="error_title"></h4>
+	<p><strong>Error: </strong><span id="error_msg" style="white-space:pre-wrap"></span></p>
+	<form method="dialog"><footer><button class="btn">Ok</button></footer></form>
+</dialog>
+<dialog id="urlModal">
+	<form method="dialog">
+		<h4>Please enter URL</h4>
+		<p><label for="url_input"><strong>URL:</strong></label><input type="text" id="url_input" placeholder="https://..."></p>
+		<footer><button class="btn">Cancel</button><button class="btn" id="url_ok">Ok</button></footer>
+	</form>
+</dialog>
+</body>
+</html>

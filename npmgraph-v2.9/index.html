@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>npmgraph</title>
+    <link href="data:," rel="icon" />
+    <link href="style.css" rel="stylesheet" />
+    <style>
+      * {
+        font-family: var(--ff-ide);
+        font-feature-settings:
+          "calt", "clig", "dlig", "hlig", "liga", "rlig", "cv01", "cv03",
+          "cv34", "cv35", "cv36", "cv66", "ss03", "ss05", "ss07", "ss08", "ss11";
+      }
+      :root {
+        --ff-ide:
+          Maple Mono NF CN, Monoid Nerd Font, Monaco, Consolas, Yuppy SC,
+          Microsoft YaHei, monospace, ui-monospace;
+      }
+      g.node text {
+        font-size: 0.8em;
+      }
+      .material-icons {
+        font-size: unset !important;
+        padding: 0 0.5em;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      // registry 配置; URL 参数优先: ?registry=<url>&scopes={ali:<url>,alipay:<url>}
+      window.NPMGRAPH_REGISTRY = {
+        default: "https://registry.npmmirror.com",
+        scopes: {
+          ali: "https://registry.antgroup-inc.cn",
+          alipay: "https://registry.antgroup-inc.cn",
+          alife: "https://registry.antgroup-inc.cn",
+          kaola: "https://registry.antgroup-inc.cn",
+          dwd: "https://registry.antgroup-inc.cn",
+        },
+      };
+    </script>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

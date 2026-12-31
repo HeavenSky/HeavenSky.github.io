@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sky Tools</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --surface: #fff;
+      --text: #182336;
+      --muted: #536075;
+      --line: #dfe4ed;
+      --subtle: #f1f4f9;
+      --accent: #265bdb;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface: #151922;
+        --text: #f1f4fc;
+        --muted: #b6c0d3;
+        --line: #333c4b;
+        --subtle: #252d3c;
+        --accent: #3564d7;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      color: var(--text);
+      font: 500 14px/1.4 system-ui, sans-serif;
+    }
+    header, nav, .brand, .graph, .versions, a {
+      display: flex;
+      align-items: center;
+    }
+    header {
+      padding: 10px 20px;
+      gap: 24px;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    .brand {
+      gap: 9px;
+      font-size: 18px;
+      font-weight: 750;
+      letter-spacing: -.6px;
+      padding-right: 24px;
+      border-right: 1px solid var(--line);
+    }
+    nav { gap: 6px; }
+    .graph { gap: 8px; margin-right: 10px; font-weight: 600; }
+    .versions {
+      background: var(--subtle);
+      padding: 3px;
+      border-radius: 10px;
+      font: 600 13px/1.4 ui-monospace, monospace;
+    }
+    a {
+      gap: 7px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .versions a { padding: 6px 11px; border-radius: 7px; }
+    a:hover { background: var(--subtle); color: var(--text); }
+    .versions a:not([aria-current]):hover { background: var(--surface); }
+    a:focus-visible { outline: 2px solid #5795ff; outline-offset: 2px; }
+    nav a[aria-current] { background: var(--accent); color: white; }
+    #open { margin-left: auto; padding: 9px; }
+    .icon {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    main { flex: 1; min-height: 0; }
+    iframe { width: 100%; height: 100%; border: 0; }
+    iframe:not([hidden]) { display: block; }
+    @media (max-width: 900px) {
+      header { gap: 10px; padding: 8px 12px; }
+      .brand { padding-right: 10px; }
+      .brand span, #open span { display: none; }
+      .graph { margin: 0; }
+      a { padding: 9px; }
+    }
+    @media (max-width: 680px) {
+      header { padding: 6px 8px; gap: 4px; }
+      .brand { display: none; }
+      nav { flex-wrap: wrap; gap: 4px; }
+      .graph { width: 100%; padding-left: 9px; }
+      .versions { margin-left: auto; }
+      #open { align-self: flex-end; }
+    }
+    @media (max-width: 360px) {
+      .graph .icon { display: none; }
+      .versions a { padding-inline: 7px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+        <rect width="30" height="30" rx="9" fill="#265bdb"/>
+        <path fill="#88dfff" d="M5 16 25 6 13 19Z"/>
+        <path fill="white" d="M13 19 25 6 19 25Z"/>
+      </svg>
+      <span>Sky Tools</span>
+    </div>
+    <nav aria-label="工具切换">
+      <div class="graph">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/>
+          <path d="M12 8v3M5 15v-4h14v4"/>
+        </svg>
+        npmgraph
+        <div class="versions">
+          <a href="#npmgraph-new" data-src="./npmgraph-new/index.html" aria-label="npmgraph New">New</a>
+          <a href="#npmgraph-v3.1" data-src="./npmgraph-v3.1/index.html" aria-label="npmgraph v3.1">v3.1</a>
+          <a href="#npmgraph-v2.9" data-src="./npmgraph-v2.9/index.html" aria-label="npmgraph v2.9">v2.9</a>
+        </div>
+      </div>
+      <a href="#json2table" data-src="./json2table.html">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M10 9v11"/>
+        </svg>
+        JSON2Table
+      </a>
+      <a href="#excalidraw" data-src="./excalidraw/index.html">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m4 15-1 6 6-1L21 8a2 2 0 0 0 0-3l-2-2a2 2 0 0 0-3 0ZM14 5l5 5M4 15l5 5"/>
+        </svg>
+        Excalidraw
+      </a>
+    </nav>
+    <a id="open" target="_blank" rel="noopener" title="在新标签页打开工具" aria-label="在新标签页打开工具">
+      <span>独立打开</span>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M14 3h7v7M21 3 10 14M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>
+      </svg>
+    </a>
+  </header>
+  <main></main>
+  <script>
+    const links = [...document.querySelectorAll("nav a")];
+    const main = document.querySelector("main");
+    const openTool = document.querySelector("#open");
+    const frames = new Map();
+
+    function switchTool() {
+      const active = links.find(link => link.hash === location.hash) || links[0];
+      const title = active.getAttribute("aria-label") || active.textContent.trim();
+      for (const link of links) {
+        if (link === active) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      }
+      // 首次访问才加载, 切换时保留输入、图表和画布.
+      for (const [link, frame] of frames) frame.hidden = link !== active;
+      if (!frames.has(active)) {
+        const frame = document.createElement("iframe");
+        frame.title = title;
+        frame.src = active.dataset.src;
+        main.append(frame);
+        frames.set(active, frame);
+      }
+      openTool.href = active.dataset.src;
+      document.title = title + " · Sky Tools";
+    }
+
+    window.addEventListener("hashchange", switchTool);
+    switchTool();
+  </script>
+</body>
+</html>
